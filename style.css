@@ -1,0 +1,36 @@
+/* Kunduzgi ranglar */
+:root { --bg: #fff; --card: #f3f7fa; --text: #17202a; --main: #0ea5e9; color-scheme: light; }
+/* Tungi ranglar */
+/* Tungi ranglar */
+:root[data-theme="dark"] { --bg: #1f2226; --card: #2a2e33; --text: #eef1f3; --main: #2ea66f; color-scheme: dark; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px system-ui, sans-serif; }
+main { max-width: 480px; margin: auto; padding: 16px 16px 90px; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; border-radius: 10px; padding: 12px; background: var(--card); }
+#user { font-size: 1.3rem; font-weight: 700; background: none; padding: 0; }
+.goal { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+progress { flex: 1; accent-color: var(--main); }
+h1 { font-size: 1.1rem; }
+ul { list-style: none; padding: 0; }
+li { display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: 10px; padding: 14px; margin-bottom: 8px; }
+li span { flex: 1; overflow-wrap: anywhere; }
+li input { width: 22px; height: 22px; accent-color: var(--main); }
+li.done { opacity: .5; }
+li.done span { text-decoration: line-through; }
+#add { width: 100%; background: var(--main); color: #fff; }
+dialog { background: var(--bg); color: var(--text); border: 1px solid var(--main); border-radius: 14px; width: min(85vw, 340px); }
+label { display: block; margin-bottom: 12px; }
+#name, #repeat { display: block; box-sizing: border-box; width: 100%; padding: 10px; background: var(--card); border: 1px solid #8886; border-radius: 8px; }
+#days label { display: inline-block; margin-right: 10px; }
+nav { position: fixed; bottom: 0; left: 0; right: 0; display: flex; gap: 8px; padding: 10px; background: var(--bg); }
+nav button { flex: 1; }
+nav .active { background: var(--main); color: #fff; }
+/* 12 oylik jadval */
+#statsBox { width: min(94vw, 840px); }
+#grid { display: grid; grid-template-columns: 32px; grid-template-rows: 16px repeat(7, 11px); grid-auto-columns: 11px; gap: 3px; overflow-x: auto; padding-bottom: 8px; }
+#grid span { font-size: 11px; line-height: 11px; white-space: nowrap; }
+.legend { display: flex; justify-content: flex-end; align-items: center; gap: 4px; font-size: 12px; }
+#grid i, .legend i { width: 11px; height: 11px; box-sizing: border-box; background: var(--card); border: 1px solid #8884; border-radius: 2px; }
+#grid .l1, .legend .l1 { background: color-mix(in srgb, var(--main) 35%, var(--bg)); }
+#grid .l2, .legend .l2 { background: color-mix(in srgb, var(--main) 65%, var(--bg)); }
+#grid .l3, .legend .l3 { background: var(--main); }

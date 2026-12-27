@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kunlik reja</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <button id="theme" style="float:right"></button>
+    <button id="user">Foydalanuvchi &gt;</button>
+    <div class="goal"><b>Start</b><progress value="0" max="2"></progress><b>2 kun</b></div>
+    <h1 id="title">Bugungi ishlar</h1>
+    <ul id="list"></ul>
+    <button id="add">+ Ish qo‘shish</button>
+  </main>
+
+  <dialog id="box">
+    <form method="dialog" id="form">
+      <label>Ish nomi <input id="name" required maxlength="80"></label>
+      <label>Takrorlash
+        <select id="repeat">
+          <option value="daily">Har kuni</option>
+          <option value="odd">Toq kunlarda</option>
+          <option value="even">Juft kunlarda</option>
+          <option value="work">Dushanba–juma</option>
+          <option value="custom">Ixtiyoriy kunlar</option>
+        </select>
+      </label>
+      <div id="days" hidden></div>
+      <label><input type="checkbox" id="remind"> Eslatma</label>
+<input type="time" id="time" hidden>
+      <button>Saqlash</button>
+      <button type="button" id="cancel">Bekor qilish</button>
+    </form>
+  </dialog>
+<dialog id="statsBox">
+  <p id="streak"></p>
+  <div id="grid"></div>
+  <p id="info" style="white-space: pre-line"></p>
+  <div class="legend">Kam <i></i><i class="l1"></i><i class="l2"></i><i class="l3"></i> Ko‘p</div>
+  <button id="rename">Ismni o‘zgartirish</button>
+  <button id="closeStats">Yopish</button>
+</dialog>
+  <nav>
+    <button id="tabToday" class="active">Bugun</button>
+    <button id="tabAll">Barcha ishlar</button>
+  </nav>
+  <script src="app.js"></script>
+  <script src="stats.js"></script>
+</body>
+</html>
