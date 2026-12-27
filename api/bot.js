@@ -49,6 +49,45 @@ function isToday(task, t) {
 // Faqat bir marta yuborish uchun belgi
 const once = async (key) => (await db('SET', key, 1, 'NX', 'EX', 172800)) === 'OK';
 
+// Qurilmadagi o'zgarishlarni (base -> data) bazadagi ro'yxatga qo'shadi
+function mergeList(server = [], base = [], local = [], key = (x) => x) {
+  const before = new Set(base.map(key));
+  const after = new Set(local.map(key));
+  const result = server.filter((x) => !before.has(key(x)) || after.has(key(x)));
+  const has = new Set(result.map(key));
+  return result.concat(local.filter((x) => !before.has(key(x)) && !has.has(key(x))));
+}
+
+function merge(server, base, data) {
+  const out = {
+    name: data.name !== (base.name || '') ? data.name : server.name || '',
+    tasks: mergeList(server.tasks, base.tasks, data.tasks, (x) => x.id),
+    done: {},
+    log: { ...server.log },
+    names: { ...server.names },
+  };
+  const days = Object.keys({ ...server.done, ...data.done });
+  for (const d of days) out.done[d] = mergeList(server.done?.[d], base.done?.[d], data.done?.[d]);
+  for (const [d, p] of Object.entries(data.log || {})) {
+    if (base.log?.[d] === undefined) out.log[d] = Math.max(p, out.log[d] ?? -1);
+    else if (base.log[d] !== p) out.log[d] = p;
+  }
+  for (const [d, list] of Object.entries(data.names || {})) {
+    out.names[d] = mergeList(out.names[d], base.names?.[d], list);
+  }
+  return out;
+}
+
+// Telegram ichidagi tugma va brauzer uchun shaxsiy havola
+async function sendLink(chat, id) {
+  const url = `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}/?sync=${id}`;
+  await telegram('setChatMenuButton', {
+    chat_id: chat,
+    menu_button: { type: 'web_app', text: '📋 Rejam', web_app: { url } },
+  });
+  await send(chat, `✅ Ulandi! Eslatmalar va 21:00 hisoboti shu yerga keladi.\n\nBoshqa qurilmada ham shu ro'yxatni ko'rish uchun havolani o'sha yerda oching (boshqalarga bermang):\n${url}`);
+}
+
 async function notify(id, t) {
   const chat = await db('GET', `chat:${id}`);
   const raw = await db('GET', `data:${id}`);
@@ -102,28 +141,33 @@ module.exports = async (req, res) => {
       if (!message?.text) return res.status(200).send('ok');
       const chat = message.chat.id;
       const [command, id] = message.text.split(' ');
-      if (command === '/start' && /^[0-9a-f-]{36}$/.test(id || '')) {
-        const old = await db('GET', `owner:${chat}`);
-        if (old && old !== id) await db('SREM', 'users', old);
+      let owner = await db('GET', `owner:${chat}`);
+      // Birinchi ulangan ro'yxat asosiy bo'lib qoladi
+      if (!owner && command === '/start' && /^[0-9a-f-]{36}$/.test(id || '')) {
+        owner = id;
         await db('SET', `owner:${chat}`, id);
-        await db('SET', `chat:${id}`, chat);
-        await db('SADD', 'users', id);
-        await send(chat, '✅ Ulandi! Eslatmalar va 21:00 da kunlik hisobot shu yerga keladi.');
+      }
+      if (owner) {
+        await db('SET', `chat:${owner}`, chat);
+        await db('SADD', 'users', owner);
+        await sendLink(chat, owner);
       } else {
         await send(chat, 'Salom! Botni ulash uchun saytdagi "Telegramga ulash" tugmasini bosing.');
       }
       return res.status(200).send('ok');
     }
 
-    // 4) Saytdan kelgan ma'lumot
-    const { id, data } = req.body || {};
+    // 4) Saytdan kelgan ma'lumot: birlashtirib, natijani qaytaradi
+    const { id, data, base } = req.body || {};
     if (!/^[0-9a-f-]{36}$/.test(id || '') || !Array.isArray(data?.tasks)) {
       return res.status(400).send('xato');
     }
-    const text = JSON.stringify(data);
-    if (text.length > 50000) return res.status(413).send('juda katta');
-    await db('SET', `data:${id}`, text);
-    return res.status(200).send('ok');
+    const old = await db('GET', `data:${id}`);
+    const merged = merge(old ? JSON.parse(old) : {}, base || {}, data);
+    const text = JSON.stringify(merged);
+    if (text.length > 400000) return res.status(413).send('juda katta');
+    if (text !== old) await db('SET', `data:${id}`, text);
+    return res.status(200).json(merged);
   } catch (error) {
     console.error(error);
     return res.status(500).send('xato');
