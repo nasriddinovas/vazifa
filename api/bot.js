@@ -113,7 +113,11 @@ async function notify(id, t) {
     let text = `🌙 Bugungi natija: ${percent}%`;
     if (list.length) text += '\n\n' + list.map((x) => `✅ ${x.name}`).join('\n');
     else text += '\n\nErtaga yangi imkoniyat!';
-    await send(chat, text);
+        const result = await send(chat, text).catch((e) => ({ ok: false, description: e.message }));
+    if (!result.ok) {
+      console.error('Hisobot yuborilmadi:', result.description);
+      await db('DEL', `report:${t.date}:${id}`);
+    }
   }
 }
 
