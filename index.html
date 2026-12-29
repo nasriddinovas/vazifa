@@ -8,12 +8,20 @@
 </head>
 <body>
   <main>
-    <button id="theme" style="float:right"></button>
-    <button id="user">Foydalanuvchi &gt;</button>
-    <div class="goal"><b>Start</b><progress value="0" max="2"></progress><b>2 kun</b></div>
+    <header>
+      <button id="user">Foydalanuvchi</button>
+      <button id="statsBtn">Jadval</button>
+      <button id="settings" aria-label="Sozlamalar"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.36a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.64 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.64 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.64a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.36 9a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg></button>
+    </header>
+    <div class="goal">
+      <div><b></b><small></small></div>
+      <progress value="0" max="2"></progress>
+      <div><b></b><small></small></div>
+    </div>
     <h1 id="title">Bugungi ishlar</h1>
     <ul id="list"></ul>
     <button id="add">+ Ish qo‘shish</button>
+    <a id="connect" class="tg" target="_blank">✈️ Telegramga ulash</a>
   </main>
 
   <dialog id="box">
@@ -35,13 +43,22 @@
       <button type="button" id="cancel">Bekor qilish</button>
     </form>
   </dialog>
+<dialog id="nameBox" class="corner left">
+  <form method="dialog" id="nameForm">
+    <label>Ismingiz <input id="newName" maxlength="40"></label>
+    <button class="main">Saqlash</button>
+  </form>
+</dialog>
+<dialog id="setBox" class="corner right">
+  <button id="theme"></button>
+  <a id="switch" class="tg" target="_blank" hidden>✈️ Telegram profilni almashtirish</a>
+</dialog>
 <dialog id="statsBox">
+  <button id="closeStats" aria-label="Yopish">✕</button>
   <p id="streak"></p>
   <div id="grid"></div>
   <p id="info" style="white-space: pre-line"></p>
   <div class="legend">Kam <i></i><i class="l1"></i><i class="l2"></i><i class="l3"></i> Ko‘p</div>
-  <button id="rename">Ismni o‘zgartirish</button>
-  <button id="closeStats">Yopish</button>
 </dialog>
   <nav>
     <button id="tabToday" class="active">Bugun</button>

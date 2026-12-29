@@ -64,7 +64,7 @@ function render() {
   $('title').textContent = tab === 'today' ? `Bugungi ishlar ${count}/${tasks.length}` : 'Barcha ishlar';
   $('tabToday').className = tab === 'today' ? 'active' : '';
   $('tabAll').className = tab === 'all' ? 'active' : '';
-  $('user').textContent = (data.name || 'Foydalanuvchi') + ' >';
+  $('user').textContent = data.name || 'Foydalanuvchi';
     window.updateStats?.();
 }
  
@@ -102,11 +102,27 @@ $('form').onsubmit = (e) => {
  
 $('tabToday').onclick = () => { tab = 'today'; render(); };
 $('tabAll').onclick = () => { tab = 'all'; render(); };
-// Hozircha ism bosilganda ismni o'zgartiradi, keyingi qadamda jadval ochiladi
+// Ism bosilganda kichik oyna ochiladi
 $('user').onclick = () => {
-  const name = prompt('Ismingiz:', data.name);
-  if (name !== null) { data.name = name.trim(); save(); render(); }
+  $('newName').value = data.name || '';
+  $('nameBox').showModal();
 };
+$('nameForm').onsubmit = () => {
+  data.name = $('newName').value.trim();
+  save();
+  render();
+};
+$('settings').onclick = () => $('setBox').showModal();
+
+// Oyna tashqarisi bosilsa yopiladi
+for (const box of [$('nameBox'), $('setBox'), $('statsBox')]) {
+  box.addEventListener('click', (e) => {
+    const r = box.getBoundingClientRect();
+    const outside = e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    if (e.target === box && outside) box.close();
+  });
+}
+
 // Ilovaga qaytganda (masalan, ertasi kuni) ro'yxat yangilanadi
 document.addEventListener('visibilitychange', render);
  
@@ -114,7 +130,7 @@ render();
  // Kunduzgi/tungi rejim
 function setTheme(theme) {
   document.documentElement.dataset.theme = theme;
-  $('theme').textContent = theme === 'dark' ? '☀️' : '🌙';
+  $('theme').textContent = theme === 'dark' ? '☀️ Kunduzgi rejim' : '🌙 Tungi rejim';
 }
 
 // Saqlangan tanlov bo'lmasa, qurilma sozlamasi olinadi

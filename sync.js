@@ -28,7 +28,8 @@
         body: JSON.stringify({ id, data: JSON.parse(local), base: JSON.parse(base) }),
       });
       if (r.ok) {
-        const merged = await r.json();
+        const { linked, ...merged } = await r.json();
+        showLinked(linked);
         if (JSON.stringify(data) !== local) {
           // so'rov paytida yana o'zgardi: keyingi safar yuboriladi
           localStorage.setItem('syncBase', local);
@@ -47,12 +48,15 @@
     busy = false;
   }
 
-  const link = document.createElement('a');
-  link.href = `https://t.me/vazifam_uz_bot?start=${id}`;
-  link.target = '_blank';
-  link.textContent = '✈️ Telegramga ulash';
-  link.style.cssText = 'display:block;text-align:center;margin-top:12px;color:var(--main)';
-  document.querySelector('main').append(link);
+  // Ulangan bo'lsa "ulash" yashiriladi, "almashtirish" chiqadi
+  function showLinked(linked) {
+    localStorage.setItem('linked', linked ? '1' : '');
+    $('connect').hidden = linked;
+    $('switch').hidden = !linked;
+  }
+  $('connect').href = `https://t.me/vazifam_uz_bot?start=${id}`;
+  $('switch').href = `https://t.me/vazifam_uz_bot?start=chg_${id}`;
+  showLinked(!!localStorage.getItem('linked'));
 
   setInterval(() => document.visibilityState === 'visible' && sync(false), 2000);
   document.addEventListener('visibilitychange', () => sync(true));

@@ -25,7 +25,43 @@ async function telegram(method, body) {
   return r.json();
 }
 
-const send = (chat_id, text) => telegram('sendMessage', { chat_id, text });
+const send = (chat_id, text, reply_markup) => telegram('sendMessage', { chat_id, text, reply_markup });
+
+const TIME_BUTTON = '⏰ Hisobot vaqti';
+const keyboard = { keyboard: [[{ text: TIME_BUTTON }]], resize_keyboard: true, is_persistent: true };
+const siteUrl = () => `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+
+function askTime(chat) {
+  const row = ['20:00', '21:00', '22:00'].map((x) => ({ text: x, callback_data: `t:${x}` }));
+  return send(chat, 'Kechki hisobot soat nechada kelsin?', {
+    inline_keyboard: [row, [{ text: 'Boshqa vaqt', callback_data: 't:other' }]],
+  });
+}
+
+async function setTime(chat, owner, time) {
+  await db('SET', `time:${owner}`, time);
+  await db('DEL', `wait:${chat}`);
+  const t = now();
+  const [h, m] = time.split(':').map(Number);
+  const passed = h * 60 + m <= t.minutes;
+  // Vaqt o'tib ketgan bo'lsa, hisobot ertadan boshlab keladi
+  if (passed) await db('SET', `report:${t.date}:${owner}`, 1, 'NX', 'EX', 172800);
+  await send(chat, `✅ Hisobot har kuni ${time} da keladi${passed ? ' (ertadan boshlab)' : ''}.`, keyboard);
+}
+
+// Telegramdagi ismni saytga yozadi (qo'lda o'zgartirilgan ismga tegmaydi)
+async function saveName(owner, first) {
+  const name = String(first || '').trim().slice(0, 40);
+  if (!name) return;
+  const raw = await db('GET', `data:${owner}`);
+  const data = raw ? JSON.parse(raw) : { name: '', tasks: [], done: {}, log: {}, names: {} };
+  const auto = await db('GET', `tgname:${owner}`);
+  if (!data.name || data.name === auto) {
+    data.name = name;
+    await db('SET', `data:${owner}`, JSON.stringify(data));
+    await db('SET', `tgname:${owner}`, name);
+  }
+}
 
 // Toshkent vaqti (UTC+5)
 function now() {
@@ -80,12 +116,78 @@ function merge(server, base, data) {
 
 // Telegram ichidagi tugma va brauzer uchun shaxsiy havola
 async function sendLink(chat, id) {
-  const url = `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}/?sync=${id}`;
+  const url = `${siteUrl()}/?sync=${id}`;
   await telegram('setChatMenuButton', {
     chat_id: chat,
     menu_button: { type: 'web_app', text: '📋 Rejam', web_app: { url } },
   });
-  await send(chat, `✅ Ulandi! Eslatmalar va 21:00 hisoboti shu yerga keladi.\n\nBoshqa qurilmada ham shu ro'yxatni ko'rish uchun havolani o'sha yerda oching (boshqalarga bermang):\n${url}`);
+  await send(chat, `✅ Ulandi! Eslatmalar va kechki hisobot shu yerga keladi.\n\nBoshqa qurilmada ham shu ro'yxatni ko'rish uchun havolani o'sha yerda oching (boshqalarga bermang):\n${url}`, keyboard);
+}
+
+// Ro'yxatni boshqa Telegram profilga o'tkazish
+async function moveTo(chat, id) {
+  const oldChat = await db('GET', `chat:${id}`);
+  if (oldChat && String(oldChat) !== String(chat)) {
+    await db('DEL', `owner:${oldChat}`);
+    await telegram('setChatMenuButton', { chat_id: oldChat, menu_button: { type: 'default' } });
+  }
+  const oldOwner = await db('GET', `owner:${chat}`);
+  if (oldOwner && oldOwner !== id) {
+    await db('DEL', `chat:${oldOwner}`);
+    await db('SREM', 'users', oldOwner);
+  }
+  await db('SET', `owner:${chat}`, id);
+}
+
+async function onMessage(message) {
+  const chat = message.chat.id;
+  const text = message.text.trim();
+  const [command, param = ''] = text.split(' ');
+  const change = param.startsWith('chg_');
+  const id = change ? param.slice(4) : param;
+  const valid = /^[0-9a-f-]{36}$/.test(id);
+  if (command === '/start' && change && valid) await moveTo(chat, id);
+  let owner = await db('GET', `owner:${chat}`);
+  // Birinchi ulangan ro'yxat asosiy bo'lib qoladi
+  if (!owner && command === '/start' && valid) {
+    owner = id;
+    await db('SET', `owner:${chat}`, id);
+  }
+  if (!owner) {
+    return send(chat, `Salom! Botni ulash uchun saytdagi "Telegramga ulash" tugmasini bosing.\n\n${siteUrl()}`);
+  }
+  await db('SET', `chat:${owner}`, chat);
+  await db('SADD', 'users', owner);
+  await saveName(owner, message.from?.first_name);
+
+  if (command === '/start') {
+    await db('DEL', `wait:${chat}`);
+    await sendLink(chat, owner);
+    return askTime(chat);
+  }
+  if (text === TIME_BUTTON) {
+    await db('DEL', `wait:${chat}`);
+    return askTime(chat);
+  }
+  if (await db('GET', `wait:${chat}`)) {
+    if (/^([01]\d|2[0-3]):[0-5]\d$/.test(text)) return setTime(chat, owner, text);
+    return send(chat, "Noto'g'ri format, qayta kiriting");
+  }
+  return send(chat, `Hisobot vaqtini o'zgartirish uchun "${TIME_BUTTON}" tugmasini bosing.`, keyboard);
+}
+
+// "20:00", "Boshqa vaqt" kabi tugmalar bosilganda
+async function onButton(query) {
+  await telegram('answerCallbackQuery', { callback_query_id: query.id });
+  const chat = query.message?.chat.id;
+  const owner = chat && (await db('GET', `owner:${chat}`));
+  if (!owner || !query.data?.startsWith('t:')) return;
+  const value = query.data.slice(2);
+  if (value === 'other') {
+    await db('SET', `wait:${chat}`, 1, 'EX', 3600);
+    return send(chat, "Vaqtni shu ko'rinishda yuboring: 22:15");
+  }
+  return setTime(chat, owner, value);
 }
 
 async function notify(id, t) {
@@ -106,8 +208,9 @@ async function notify(id, t) {
     }
   }
 
-  // Kechki hisobot, 21:00
-  if (t.minutes >= 21 * 60 && tasks.length && (await once(`report:${t.date}:${id}`))) {
+  // Kechki hisobot (vaqti tanlanmagan bo'lsa 21:00)
+  const [hour, minute] = ((await db('GET', `time:${id}`)) || '21:00').split(':').map(Number);
+  if (t.minutes >= hour * 60 + minute && tasks.length && (await once(`report:${t.date}:${id}`))) {
     const list = tasks.filter((x) => done.includes(x.id));
     const percent = Math.floor((list.length / tasks.length) * 100);
     let text = `🌙 Bugungi natija: ${percent}%`;
@@ -141,23 +244,9 @@ module.exports = async (req, res) => {
 
     // 3) Telegramdan kelgan xabar
     if (req.headers['x-telegram-bot-api-secret-token'] === SECRET) {
-      const message = req.body.message;
-      if (!message?.text) return res.status(200).send('ok');
-      const chat = message.chat.id;
-      const [command, id] = message.text.split(' ');
-      let owner = await db('GET', `owner:${chat}`);
-      // Birinchi ulangan ro'yxat asosiy bo'lib qoladi
-      if (!owner && command === '/start' && /^[0-9a-f-]{36}$/.test(id || '')) {
-        owner = id;
-        await db('SET', `owner:${chat}`, id);
-      }
-      if (owner) {
-        await db('SET', `chat:${owner}`, chat);
-        await db('SADD', 'users', owner);
-        await sendLink(chat, owner);
-      } else {
-        await send(chat, 'Salom! Botni ulash uchun saytdagi "Telegramga ulash" tugmasini bosing.');
-      }
+      const { message, callback_query } = req.body;
+      if (callback_query) await onButton(callback_query);
+      else if (message?.text) await onMessage(message);
       return res.status(200).send('ok');
     }
 
@@ -171,7 +260,7 @@ module.exports = async (req, res) => {
     const text = JSON.stringify(merged);
     if (text.length > 400000) return res.status(413).send('juda katta');
     if (text !== old) await db('SET', `data:${id}`, text);
-    return res.status(200).json(merged);
+    return res.status(200).json({ ...merged, linked: !!(await db('GET', `chat:${id}`)) });
   } catch (error) {
     console.error(error);
     return res.status(500).send('xato');

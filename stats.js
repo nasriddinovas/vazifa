@@ -57,10 +57,12 @@ function updateStats() {
   const s = streak();
   const next = GOALS.find((g) => g.days > s);
   const last = GOALS.filter((g) => g.days <= s).pop();
-  const [left, right] = document.querySelectorAll('.goal b');
+  const [left, right] = document.querySelectorAll('.goal div');
   const bar = document.querySelector('.goal progress');
-  left.textContent = last ? last.name : 'Start';
-  right.textContent = next ? `${next.days} kun` : '🏆';
+  left.querySelector('b').textContent = last ? last.name : 'Start';
+  left.querySelector('small').textContent = `${last ? last.days : 0} kun`;
+  right.querySelector('b').textContent = next ? next.name : '🏆';
+  right.querySelector('small').textContent = next ? `${next.days} kun` : '';
   bar.max = next ? next.days : 1;
   bar.value = next ? s : 1;
   $('streak').textContent = `🔥 Ketma-ketlik: ${s} kun`;
@@ -121,16 +123,12 @@ function drawGrid() {
   }
 }
 
-// Ism bosilganda jadval ochiladi
-$('user').onclick = () => {
+// Jadval tugmasi
+$('statsBtn').onclick = () => {
   updateStats();
   drawGrid();
   $('statsBox').showModal();
   $('grid').scrollLeft = $('grid').scrollWidth; // oxirgi kunlar ko'rinsin
-};
-$('rename').onclick = () => {
-  const name = prompt('Ismingiz:', data.name);
-  if (name !== null) { data.name = name.trim(); save(); render(); }
 };
 $('closeStats').onclick = () => $('statsBox').close();
 document.addEventListener('visibilitychange', updateStats);
